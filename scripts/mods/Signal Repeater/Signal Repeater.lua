@@ -1,13 +1,13 @@
 --[[
 	Name: Signal Repeater
 	Author: Wobin
-	Date: 27/07/2026
-	Version: 2.5.0
+	Date: 04/08/2026
+	Version: 2.5.1
 	Repository: https://github.com/Wobin/Signal-Repeater
 ]]--
 
 local mod = get_mod("Signal Repeater")
-mod.version = "2.5.0"
+mod.version = "2.5.1"
 
 local ROOT = "Signal Repeater/scripts/mods/Signal Repeater/"
 
