@@ -1,12 +1,21 @@
 {
 	"name": "Signal Repeater",
-	"author": "Wobin",
-	"version": "2.5.1",
-	"source": "https://github.com/Wobin/Signal-Repeater",
 	"description": "Re-plays important special and elite enemy cues through SimpleAudio so they are always audible.",
+	"version": "2.6.0",
+	"author": "Wobin",
+	"homepage": "https://www.nexusmods.com/warhammer40kdarktide/mods/1103",
+	"source": "https://github.com/Wobin/Signal-Repeater",
+	"funding": {
+		"kofi": "https://ko-fi.com/wobin_dwonderdog"
+	},
+	"nexusId": "1103",
 	"order": {
-		"require": ["SimpleAudio"],
-		"this_after": ["SimpleAudio"],
+		"require": [
+			"SimpleAudio"
+		],
+		"this_after": [
+			"SimpleAudio"
+		],
 		"this_before": []
 	}
 }

@@ -17,7 +17,6 @@ local function get_number(id, default)
 end
 
 function Settings.refresh()
-	cache.enabled      = get_bool("enabled", true)
 	cache.volume       = get_number("volume", 100)
 	cache.range_scale  = get_number("audible_range", 100) / 100
 	cache.debug        = get_bool("debug", false)
@@ -41,8 +40,6 @@ local function per_cue(setting_id)
 	end
 	return c
 end
-
-function Settings.enabled()       return cache.enabled end
 
 local TRAINING_MODES = {
 	shooting_range = true,
@@ -70,9 +67,7 @@ end
 Settings.in_training_ground = in_training_ground
 
 local function mod_on()
-	if not cache.enabled then return false end
-	if mod:is_enabled() == false then return false end
-	return true
+	return mod:is_enabled() ~= false
 end
 
 Settings.mod_on = mod_on

@@ -268,8 +268,14 @@ local function apply_position(entry)
 end
 
 local function stop_entry(entry)
-	for i = 1, #entry.play_ids do
-		mod.simple_audio.stop_file(entry.play_ids[i])
+	local ids = entry and entry.play_ids
+
+	if not ids then
+		return
+	end
+
+	for i = 1, #ids do
+		mod.simple_audio.stop_file(ids[i])
 	end
 end
 
@@ -531,7 +537,7 @@ function CuePlayer.start_ramp(cue, unit)
 end
 
 function CuePlayer.stop_unit(cue, unit)
-	if not unit then return end
+	if not unit or not cue or not cue.key then return end
 	local key = cue.key .. "|" .. tostring(unit)
 
 	if cue.overlap then

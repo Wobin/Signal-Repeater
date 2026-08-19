@@ -1,13 +1,12 @@
 --[[
 	Name: Signal Repeater
 	Author: Wobin
-	Date: 04/08/2026
-	Version: 2.5.1
+	Date: 20/08/2026
 	Repository: https://github.com/Wobin/Signal-Repeater
 ]]--
 
 local mod = get_mod("Signal Repeater")
-mod.version = "2.5.1"
+mod.version = mod.get_metadata and mod:get_metadata("version") or "unknown"
 
 local ROOT = "Signal Repeater/scripts/mods/Signal Repeater/"
 
@@ -94,19 +93,51 @@ mod.on_unload = function()
 	teardown()
 end
 
+mod.on_game_state_changed = function(status, state_name)
+	if state_name == "StateGameplay" and status == "exit" then
+		teardown()
+	end
+end
+
 local function set_every_cue(suffix, value)
 	for _, cue in ipairs(mod.catalog) do
 		mod:set(cue.setting_id .. suffix, value)
 	end
 end
 
+local function every_cue_is(suffix, value)
+	for _, cue in ipairs(mod.catalog) do
+		if mod:get(cue.setting_id .. suffix) ~= value then
+			return false
+		end
+	end
+	return true
+end
+
+local function toggle_every_cue(suffix)
+	set_every_cue(suffix, not every_cue_is(suffix, true))
+	mod.settings.refresh()
+	mod.sound_test.apply()
+end
+
+mod.toggle_repeat_all = function()
+	toggle_every_cue("_enabled")
+end
+
+mod.toggle_mute_all = function()
+	toggle_every_cue("_suppress")
+end
+
 mod.on_setting_changed = function(setting_id)
-	if setting_id == "repeat_all" then
-		set_every_cue("_enabled", mod:get("repeat_all"))
-	elseif setting_id == "mute_all" then
-		set_every_cue("_suppress", mod:get("mute_all"))
+	if setting_id == "breed_selector" then
+		return
 	end
 
 	mod.settings.refresh()
 	mod.sound_test.apply()
+end
+
+
+mod.on_settings_reset = function()
+	mod.on_setting_changed()
 end
