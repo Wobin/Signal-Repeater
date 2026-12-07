@@ -147,7 +147,7 @@ function CueHooks.install()
 	install_utility_hooks()
 
 	mod:hook_require("scripts/extension_systems/fx/utilities/effect_templates_handler", function(handler_class)
-		mod:hook_safe(handler_class, "start_template_effect", function(self, unit_to_particle_group_lookup, template_context, template_effect, template, optional_unit, ...)
+		mod:hook_safe(handler_class, "_start_template_effect", function(self, global_effect_id, unit_to_particle_group_lookup, template_context, template_effect, template, optional_unit, ...)
 			if not template or not optional_unit then return end
 			local cue = template_cues[template.name]
 			if not cue then return end

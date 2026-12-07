@@ -1,7 +1,7 @@
 --[[
 	Name: Signal Repeater
 	Author: Wobin
-	Date: 20/08/2026
+	Date: 08/12/2026
 	Repository: https://github.com/Wobin/Signal-Repeater
 ]]--
 
