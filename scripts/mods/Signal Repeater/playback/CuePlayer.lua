@@ -522,7 +522,7 @@ function CuePlayer.play_at(cue, position)
 end
 
 function CuePlayer.start_ramp(cue, unit)
-	if not unit_alive(unit) then return end
+	if not unit or not Unit.alive(unit) then return end
 	local key = cue.key .. "|" .. tostring(unit)
 	if ramps[key] then return end
 	ramps[key] = {
