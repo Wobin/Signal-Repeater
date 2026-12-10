@@ -1,6 +1,11 @@
 -- standalone luajit test: catalog integrity. Catches the class of bug that is INVISIBLE at
 -- runtime -- a cue that silently never fires, or plays nothing -- without needing the game.
-local fake_mod = { localize = function(_, k) return k end }
+local fake_store = { enabled = true, breed_selector = "grp_retired_enemy" }
+local fake_mod = {
+	localize = function(_, k) return k end,
+	get = function(_, id) return fake_store[id] end,
+	set = function(_, id, value) fake_store[id] = value end,
+}
 _G.get_mod = function() return fake_mod end
 
 local ROOT = "mods/Signal Repeater/scripts/mods/Signal Repeater/"
@@ -11,7 +16,7 @@ local Loc = dofile(ROOT .. "Signal Repeater_localization.lua")
 
 local KINDS = {
 	effect_template = true, sound_event = true, inventory = true, breed_spawn = true,
-	vo_event = true, utility = true, rpc_wwise = true,
+	vo_event = true, utility = true, rpc_wwise = true, template_event = true,
 }
 
 local function exists(path)
@@ -37,7 +42,7 @@ local function glob_count(pattern)
 	return #glob_names(pattern:match("^(.*)/[^/]*$"))
 end
 
-assert(#Catalog == 61, "expected 61 cues, got " .. #Catalog)
+assert(#Catalog == 65, "expected 65 cues, got " .. #Catalog)
 
 local seen_keys = {}
 for _, cue in ipairs(Catalog) do
@@ -200,43 +205,88 @@ end
 -- (they derive their mute list from the hook itself). Declaring it on those kinds is dead data that
 -- reads as authoritative and does nothing.
 for _, cue in ipairs(Catalog) do
-	if cue.hook.kind == "sound_event" or cue.hook.kind == "vo_event" then
+	if cue.hook.kind == "template_event" then
+		assert(cue.hook.template, cue.key .. ": template_event without a template to take the unit from")
+		assert(cue.hook.event, cue.key .. ": template_event without an event to fire on")
+	end
+	if cue.hook.kind == "sound_event" or cue.hook.kind == "vo_event" or cue.hook.kind == "template_event" then
 		assert(cue.suppress_events == nil, cue.key .. ": " .. cue.hook.kind ..
 			" cues must not declare suppress_events (never read; suppression comes from the hook)")
 	end
 end
 
--- The options are grouped BY ENEMY (DMF groups cannot nest, so each enemy is one group holding its
--- cues' checkboxes directly). Every cue must appear in exactly one group, every group must be
--- localized, and no group may list a cue that does not exist -- otherwise a cue is unreachable in
--- the UI, or a dead checkbox sits there doing nothing.
+-- Options layout
 local real_cue = {}
 for _, cue in ipairs(Catalog) do real_cue[cue.setting_id] = true end
 
--- The mod-wide settings, which live in their own "Options" group. Every one is read somewhere in
--- core/Settings.lua; a widget here that nothing reads, or a setting read that has no widget, is a
--- dead control.
+-- Mod-wide settings
 local GLOBALS = {
-	enabled = true, volume = true, audible_range = true, repeat_all = true,
+	volume = true, audible_range = true, repeat_all = true,
 	mute_all = true, sound_test = true, isolate_cues = true, debug = true,
 	disable_in_psykhanium = true,
 }
 
-local seen_widget, seen_global, group_settings, n_groups = {}, {}, {}, 0
+assert(Data.is_togglable == true, "the mod must be togglable: DMF's toggle is the master switch")
+assert(fake_store.enabled == nil, "the retired `enabled` setting was not cleared on load")
+assert(fake_store.breed_selector == "none", "a stored enemy selection that no longer exists was not reset")
+
+local options_group, selector
 for _, w in ipairs(Data.options.widgets) do
-	assert(w.type == "group", "top-level widget outside a group: " .. tostring(w.setting_id))
-	n_groups = n_groups + 1
+	if w.setting_id == "grp_options" then
+		assert(w.type == "group", "grp_options is not a group")
+		options_group = w
+	elseif w.setting_id == "breed_selector" then
+		assert(w.type == "dropdown", "breed_selector is not a dropdown")
+		selector = w
+	else
+		error("unexpected top-level widget: " .. tostring(w.setting_id))
+	end
+end
+assert(options_group, "no Options group")
+assert(selector, "no enemy dropdown")
+assert(Loc.grp_options, "missing localization for options group grp_options")
+assert(Loc.breed_selector, "missing localization for the enemy dropdown")
+
+local seen_widget, seen_global, group_settings = {}, {}, {}
+
+assert(#options_group.sub_widgets > 0, "grp_options: empty options group")
+for _, sw in ipairs(options_group.sub_widgets) do
+	local id = sw.setting_id
+	assert(GLOBALS[id], "grp_options: widget for a setting nothing reads: " .. tostring(id))
+	assert(not seen_global[id], "duplicate widget: " .. id)
+	assert(Loc[id], "missing localization for widget " .. id)
+	seen_global[id] = true
+end
+
+local enemy_groups = selector.sub_widgets
+local n_groups = #enemy_groups
+assert(n_groups > 0, "the enemy dropdown has no groups")
+assert(#selector.options == n_groups + 1, "the enemy dropdown needs one option per group plus the empty one")
+assert(selector.default_value == "none", "the enemy dropdown must default to nothing selected")
+
+local empty_option = selector.options[1]
+assert(empty_option.value == "none" and #empty_option.show_widgets == 0, "option 1 must be the empty selection")
+assert(Loc[empty_option.text], "missing localization for the empty selection: " .. tostring(empty_option.text))
+
+local seen_group = {}
+for i, w in ipairs(enemy_groups) do
+	assert(w.type == "group", "enemy dropdown sub-widget is not a group: " .. tostring(w.setting_id))
+	assert(not seen_group[w.setting_id], "duplicate enemy group: " .. w.setting_id)
+	seen_group[w.setting_id] = true
 	assert(Loc[w.setting_id], "missing localization for options group " .. w.setting_id)
 	assert(w.sub_widgets and #w.sub_widgets > 0, w.setting_id .. ": empty options group")
+
+	local option = selector.options[i + 1]
+	assert(option.value == w.setting_id and option.text == w.setting_id,
+		"enemy dropdown option " .. (i + 1) .. " does not name group " .. w.setting_id)
+	assert(#option.show_widgets == 1 and option.show_widgets[1] == i,
+		"enemy dropdown option for " .. w.setting_id .. " does not show its own group")
 
 	for _, sw in ipairs(w.sub_widgets) do
 		local id = sw.setting_id
 		assert(not seen_widget[id] and not seen_global[id], "duplicate widget: " .. id)
 
-		if GLOBALS[id] then
-			assert(Loc[id], "missing localization for widget " .. id)
-			seen_global[id] = true
-		elseif id == w.setting_id .. "_volume" or id == w.setting_id .. "_teammate_skip"
+		if id == w.setting_id .. "_volume" or id == w.setting_id .. "_teammate_skip"
 			or id == w.setting_id .. "_pack_limit" then
 			-- per-breed group setting: shares one localized title across all groups
 			assert(sw.title and Loc[sw.title],
@@ -247,26 +297,28 @@ for _, w in ipairs(Data.options.widgets) do
 			assert(Loc[id], "missing localization for widget " .. id)
 			local cue_id = id:gsub("_enabled$", ""):gsub("_suppress$", "")
 			assert(real_cue[cue_id], w.setting_id .. ": widget for a cue that does not exist: " .. id)
+			assert(fake_mod.cue_group[cue_id] == w.setting_id,
+				w.setting_id .. ": cue " .. cue_id .. " is not registered to this group")
 			seen_widget[id] = true
 		end
 	end
 end
 
--- Every enemy group (all but grp_options) must carry both a volume slider and a teammate-quiet toggle.
-for _, w in ipairs(Data.options.widgets) do
-	if w.setting_id ~= "grp_options" then
-		assert(group_settings[w.setting_id .. "_volume"], w.setting_id .. ": missing per-breed volume slider")
-		assert(group_settings[w.setting_id .. "_teammate_skip"], w.setting_id .. ": missing per-breed teammate-skip toggle")
-	end
+-- Every enemy group must carry both a volume slider and a teammate-skip toggle.
+for _, w in ipairs(enemy_groups) do
+	assert(group_settings[w.setting_id .. "_volume"], w.setting_id .. ": missing per-breed volume slider")
+	assert(group_settings[w.setting_id .. "_teammate_skip"], w.setting_id .. ": missing per-breed teammate-skip toggle")
 end
 
 -- The pack cull is only meaningful for breeds that arrive in packs; every cue it can gate must
 -- resolve back to a group that actually carries the slider.
 local PACK_GROUPS = { grp_hound = true, grp_mutant = true }
-for _, w in ipairs(Data.options.widgets) do
+for _, w in ipairs(enemy_groups) do
 	local has_pack = group_settings[w.setting_id .. "_pack_limit"] or false
 	assert(has_pack == (PACK_GROUPS[w.setting_id] or false),
 		w.setting_id .. ": pack_limit slider presence does not match the pack-breed list")
+	assert((fake_mod.group_pack[w.setting_id] or false) == has_pack,
+		w.setting_id .. ": group_pack registration does not match its pack_limit slider")
 end
 
 -- The cull pools every variant of a breed under one limit (6 hounds means 6, not 6 of each), which
@@ -298,5 +350,5 @@ for _, cue in ipairs(Catalog) do
 	end
 end
 
-print("test_catalog OK (" .. #Catalog .. " cues in " .. (n_groups - 1) ..
+print("test_catalog OK (" .. #Catalog .. " cues in " .. n_groups ..
 	" enemy groups + Options, audio present, events well-formed, UI wired)")

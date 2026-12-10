@@ -28,6 +28,7 @@ local breed_blocks = {
 	breed_group("grp_hound", { "hound_leap", "hound_approach", "hound_growl", "hound_footsteps" }, nil, true),
 	breed_group("grp_mutant", { "mutant_charge", "mutant_breath", "mutant_rattle", "mutant_footsteps" }, nil, true),
 	breed_group("grp_poxburster", { "poxburster_beep", "poxburster_footsteps" }, false),
+	breed_group("grp_spewer", { "spewer_approach", "spewer_vomit", "spewer_spew", "spewer_footsteps" }),
 	breed_group("grp_flamer", { "flamer_tank", "flamer_aim", "flamer_ignite", "flamer_flame_dreg", "flamer_flame_scab", "dreg_flamer_footsteps", "scab_flamer_footsteps" }),
 	breed_group("grp_bomber", { "bomber_throw", "bomber_footsteps" }),
 	breed_group("grp_sniper", { "sniper_flash", "sniper_aim", "sniper_shot", "sniper_foley", "sniper_footsteps" }),

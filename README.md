@@ -14,7 +14,7 @@ The mod is client-side only. No data is transmitted to the host and no game stat
 
 ## Cues
 
-58 cues across 17 enemies.
+65 cues across 18 enemies.
 
 | Enemy | Cues |
 |---|---|
@@ -22,6 +22,7 @@ The mod is client-side only. No data is transmitted to the host and no game stat
 | Chaos Hound | pounce, bark, growl, footsteps |
 | Mutant | charge growl, charging breath, charging rattle, footsteps |
 | Poxburster | ticking, footsteps |
+| Poxwalker Spewer | closing in, vomit wind-up, vomit stream, footsteps |
 | Flamer | fuel tank, taking aim, proximity warning, flame stream, footsteps (Dreg and Scab) |
 | Bomber | grenade-throw callout, footsteps |
 | Sniper | aim beam, footsteps |

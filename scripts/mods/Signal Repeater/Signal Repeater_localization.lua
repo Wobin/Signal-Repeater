@@ -81,6 +81,16 @@ return {
 	poxburster_footsteps_enabled = { en = "Footsteps" },
 	poxburster_footsteps_suppress = { en = "    ... and silence the original" },
 
+	grp_spewer = { en = "Poxwalker Spewer" },
+	spewer_approach_enabled = { en = "Closing in" },
+	spewer_approach_suppress = { en = "    ... and silence the original" },
+	spewer_vomit_enabled = { en = "Winding up to vomit" },
+	spewer_vomit_suppress = { en = "    ... and silence the original" },
+	spewer_spew_enabled = { en = "Vomit stream" },
+	spewer_spew_suppress = { en = "    ... and silence the original" },
+	spewer_footsteps_enabled = { en = "Footsteps" },
+	spewer_footsteps_suppress = { en = "    ... and silence the original" },
+
 	grp_flamer = { en = "Flamer" },
 	flamer_tank_enabled = { en = "Fuel tank" },
 	flamer_tank_enabled_description = { en = "The idle rumble of the fuel tank. It means a flamer is near." },

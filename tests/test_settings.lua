@@ -1,21 +1,21 @@
 -- standalone luajit test: fake the DMF mod object, load Settings, assert caching.
 local fake_values = {}
+local mod_enabled = true
 local fake_mod = {
 	get = function(_, id) return fake_values[id] end,
+	is_enabled = function() return mod_enabled end,
 	localize = function(_, k) return k end,
 }
 _G.get_mod = function() return fake_mod end
 
 local Settings = dofile("mods/Signal Repeater/scripts/mods/Signal Repeater/core/Settings.lua")
 
-fake_values["enabled"] = true
 fake_values["volume"] = 150
 fake_values["audible_range"] = 50   -- 50% of each cue's game range
 fake_values["poxburster_beep_enabled"] = true
 fake_values["poxburster_beep_suppress"] = true
 Settings.refresh()
 
-assert(Settings.enabled() == true, "master enabled")
 assert(Settings.volume() == 150, "volume cached")
 assert(Settings.range_scale() == 0.5, "range scale cached (50% -> 0.5x)")
 assert(Settings.cue_enabled("poxburster_beep") == true, "cue enabled")
@@ -24,14 +24,12 @@ assert(Settings.suppress("poxburster_beep") == true, "cue suppress")
 -- default fallbacks when unset
 fake_values = {}
 Settings.refresh()
-assert(Settings.enabled() == true, "master defaults on")
 assert(Settings.volume() == 100, "volume default 100")
 assert(Settings.range_scale() == 1, "range scale defaults to 1x (the game's own range)")
 assert(Settings.suppress("poxburster_beep") == false, "suppress defaults off (supplement)")
 
 -- The Psykhanium gate defaults ON, so the mod stays silent in the training modes. It is keyed on the
 -- game mode name, and must never fire in a real mission.
-fake_mod.is_enabled = function() return true end
 _G.Managers = { state = {} }
 Settings.refresh()
 assert(Settings.active() == true, "no game mode yet -> active")
@@ -59,10 +57,13 @@ Settings.refresh()
 set_mode("shooting_range")
 assert(Settings.active() == false, "cues are gated in the Psykhanium")
 assert(Settings.mod_on() == true, "the mod itself is still on, so the sound test keeps running")
-fake_values["enabled"] = false
-Settings.refresh()
+mod_enabled = false
 assert(Settings.mod_on() == false, "master off -> nothing runs, sound test included")
-fake_values["enabled"] = nil
+assert(Settings.active() == false, "master off -> no cues, in or out of the Psykhanium")
+set_mode("coop_complete_objective")
+assert(Settings.active() == false, "master off -> no cues in a real mission either")
+mod_enabled = true
+assert(Settings.active() == true, "master back on -> cues resume in a real mission")
 
 _G.Managers = nil
 print("test_settings OK")

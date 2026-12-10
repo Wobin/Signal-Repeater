@@ -279,6 +279,65 @@ local function stop_entry(entry)
 	end
 end
 
+local fading = {}
+
+local function begin_fade(entry)
+	entry.fading = true
+	entry.fade_elapsed = 0
+	fading[#fading + 1] = entry
+end
+
+local function fade_position(entry, remaining)
+	local listener = local_player_position()
+	if not listener then return nil end
+
+	local source
+	if unit_alive(entry.unit) then
+		source = unit_position(entry.unit)
+		entry.last_x, entry.last_y, entry.last_z = Vector3.x(source), Vector3.y(source), Vector3.z(source)
+	elseif entry.last_x then
+		source = Vector3(entry.last_x, entry.last_y, entry.last_z)
+	else
+		return nil
+	end
+
+	local min_d, max_d = cue_min_distance(entry.cue), cue_max_distance(entry.cue)
+	local offset = source - listener
+	local distance = Vector3.length(offset)
+	local direction = distance > 0.01 and offset / distance or Vector3.up()
+
+	local level = 1
+	if distance > min_d then
+		level = 1 - (distance - min_d) / (max_d - min_d)
+	end
+	if level < 0 then level = 0 end
+
+	local faded_distance = min_d + (1 - level * remaining) * (max_d - min_d)
+	return listener + direction * faded_distance, min_d, max_d
+end
+
+local function update_fades(dt)
+	for i = #fading, 1, -1 do
+		local entry = fading[i]
+		entry.fade_elapsed = entry.fade_elapsed + dt
+
+		local remaining = 1 - entry.fade_elapsed / entry.cue.fade_out
+		local position, min_d, max_d
+		if remaining > 0 then
+			position, min_d, max_d = fade_position(entry, remaining)
+		end
+
+		if position then
+			for j = 1, #entry.play_ids do
+				mod.simple_audio.set_position(entry.play_ids[j], position, DECAY, min_d, max_d)
+			end
+		else
+			stop_entry(entry)
+			table_remove(fading, i)
+		end
+	end
+end
+
 local overlap_seq = 0
 local clock = 0
 local prune_clock = 0
@@ -459,6 +518,7 @@ function CuePlayer.play(cue, unit, explicit_path)
 
 			if i == 1 then
 				settings.on_update = function(play_id, dt)
+					if entry.fading then return end
 					if not unit_alive(entry.unit) then
 						if not entry.detached then
 							entry.detached = true
@@ -473,7 +533,9 @@ function CuePlayer.play(cue, unit, explicit_path)
 					end
 				end
 				settings.on_finished = function()
-					active[key] = nil
+					if active[key] == entry then
+						active[key] = nil
+					end
 				end
 			end
 
@@ -551,7 +613,11 @@ function CuePlayer.stop_unit(cue, unit)
 	else
 		local entry = active[key]
 		if entry then
-			stop_entry(entry)
+			if cue.fade_out then
+				begin_fade(entry)
+			else
+				stop_entry(entry)
+			end
 			active[key] = nil
 			Debug.stopped(cue, "stop event")
 		end
@@ -574,12 +640,17 @@ function CuePlayer.stop_all()
 		stop_ramp_sounds(ramp)
 		ramps[key] = nil
 	end
+	for i = #fading, 1, -1 do
+		stop_entry(fading[i])
+		fading[i] = nil
+	end
 end
 
 function CuePlayer.update(dt)
 	local enabled = mod.settings.active()
 
 	clock = clock + dt
+	update_fades(dt)
 	if clock - prune_clock >= PRUNE_INTERVAL then
 		prune_clock = clock
 		for rate_key, when in pairs(last_played) do
